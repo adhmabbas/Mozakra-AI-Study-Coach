@@ -18,14 +18,14 @@ An end-to-end **n8n automation system** (no chatbots, no Meta APIs) that turns r
 
 ## 🏗️ System Architecture
 
-### 1. Teacher Side & Weekly Report (`workflows-public/Teacher Side & Weekly Report.json`)
-![Teacher Workflow](assets/Screenshot%202026-12-13%20132900.png)
+### 1. Teacher Side & Weekly Report (`Teacher Side & Weekly Report.json`)
+![Teacher Workflow](Screenshot%202026-12-13%20132900.png)
 
-### 2. Student Side & Quiz Engine (`workflows-public/Student Side.json`)
-![Student Workflow](assets/Screenshot%202026-12-13%20143313.png)
+### 2. Student Side & Quiz Engine (`Student Side.json`)
+![Student Workflow](Screenshot%202026-12-13%20143313.png)
 
-### 3. Global Error Handler (`workflows-public/Error Handling.json`)
-![Error Workflow](assets/Screenshot%202026-12-13%20143253.png)
+### 3. Global Error Handler (`Error Handling.json`)
+![Error Workflow](Screenshot%202026-12-13%20143253.png)
 
 ---
 
@@ -47,14 +47,14 @@ An end-to-end **n8n automation system** (no chatbots, no Meta APIs) that turns r
 
 | Study Pack Email (Baby Blue HTML) | Instant Grading & Explanations | One-Time Token Protection |
 | :---: | :---: | :---: |
-| ![Study Pack Email](assets/Screenshot%202026-12-13%20133251.png) | ![Quiz Result](assets/Screenshot%202026-12-13%20142138.png) | ![Quiz Locked](assets/Screenshot%202026-12-13%20142149.png) |
+| ![Study Pack Email](Screenshot%202026-12-13%20133251.png) | ![Quiz Result](Screenshot%202026-12-13%20142138.png) | ![Quiz Locked](Screenshot%202026-12-13%20142149.png) |
 
 ---
 
 ## 🚀 Quick Setup
 
 1. **Create the Google Sheet:** Set up a spreadsheet named `Mozakra` with the 7 tabs listed above.
-2. **Import Workflows:** Import the 3 sanitized JSON files from `/workflows-public` into n8n and connect your **Google Drive, Docs, Sheets, Gmail, and Gemini** credentials.
+2. **Import Workflows:** Import the 3 sanitized JSON files from this repository into n8n and connect your **Google Drive, Docs, Sheets, Gmail, and Gemini** credentials.
 3. **Configure `Settings`:** Add `teacher_email`, `course`, `lectures_folder_id`, and the production URL of the `Open Quiz` webhook (`quiz_link`).
 4. **Activate:** Publish both `Teacher Side` and `Student Side`, and link `Error Handling` in their workflow settings.
 
