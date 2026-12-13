@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mozakra مذاكرة · AI Study Coach in n8n</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #f0f7ff;
+      --surface: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --subtle: #64748b;
+      --border: #bae6fd;
+      --border-soft: #e0f2fe;
+      --primary: #0ea5e9;
+      --primary-dark: #0284c7;
+      --primary-light: #38bdf8;
+      --primary-soft: #7dd3fc;
+      --tint: #e0f2fe;
+      --tint-hover: #bae6fd;
+      --green: #16a34a;
+      --green-bg: #f0fdf4;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --shadow-blue: 0 10px 28px rgba(56, 189, 248, 0.16);
+      --radius: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background-color: var(--bg);
+      color: var(--ink);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Navigation */
+    nav {
+      position: sticky; top: 0; z-index: 100;
+      background: rgba(240, 247, 255, 0.9);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      max-width: 1120px; margin: 0 auto; padding: 14px 24px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    }
+    .brand {
+      font-weight: 800; font-size: 19px; color: var(--ink); text-decoration: none;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .brand span { color: var(--primary-dark); }
+    .nav-links { display: flex; gap: 20px; flex-wrap: wrap; }
+    .nav-links a {
+      text-decoration: none; color: var(--muted); font-size: 13px; font-weight: 700;
+      transition: color 0.2s;
+    }
+    .nav-links a:hover { color: var(--primary-dark); }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--tint); color: var(--primary-dark);
+      font-size: 12px; font-weight: 700; padding: 5px 13px; border-radius: 99px;
+      border: 1px solid var(--primary-soft);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--primary); animation: pulse 2s infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    /* Layout */
+    .container { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+    section { padding: 72px 0; border-bottom: 1px solid var(--border); }
+    .eyebrow {
+      font-family: 'JetBrains Mono', monospace; font-size: 12px; font-weight: 700;
+      color: var(--primary-dark); text-transform: uppercase; letter-spacing: 1.2px; margin-bottom: 10px;
+    }
+    h2 {
+      font-family: 'Instrument Serif', serif; font-size: clamp(34px, 4.2vw, 46px);
+      font-weight: 400; line-height: 1.15; margin-bottom: 14px; color: var(--ink);
+    }
+    .lead { font-size: 16px; color: var(--muted); max-width: 680px; margin-bottom: 36px; }
+
+    /* Hero with Baby Blue Gradient Banner */
+    .hero {
+      padding: 84px 0;
+      background: linear-gradient(135deg, #0284c7 0%, #0ea5e9 45%, #38bdf8 85%, #7dd3fc 100%);
+      color: #ffffff;
+      border-bottom: 1px solid var(--primary-soft);
+    }
+    .hero-grid {
+      display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 48px; align-items: center;
+    }
+    .tag-row {
+      display: inline-block; background: rgba(255, 255, 255, 0.18); color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      font-size: 12px; font-weight: 700; padding: 6px 14px; border-radius: 99px; margin-bottom: 20px;
+      letter-spacing: 0.4px;
+    }
+    h1 {
+      font-family: 'Instrument Serif', serif; font-size: clamp(48px, 6vw, 70px);
+      font-weight: 400; line-height: 1.05; margin-bottom: 20px; color: #ffffff;
+    }
+    h1 .ar { font-family: 'Plus Jakarta Sans', sans-serif; font-weight: 800; color: #fef08a; font-size: 0.72em; }
+    .hero p { font-size: 17px; color: #f0f9ff; margin-bottom: 28px; max-width: 540px; }
+    .btn-group { display: flex; gap: 12px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 13px 22px;
+      border-radius: 12px; font-size: 14px; font-weight: 700; text-decoration: none;
+      cursor: pointer; border: none; transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary { background: var(--primary); color: #fff; box-shadow: 0 6px 18px rgba(14, 165, 233, 0.3); }
+    .btn-primary:hover { background: var(--primary-dark); }
+    .btn-hero-white { background: #ffffff; color: var(--primary-dark); box-shadow: 0 8px 20px rgba(2, 132, 199, 0.25); }
+    .btn-hero-glass { background: rgba(255, 255, 255, 0.16); color: #ffffff; border: 1px solid rgba(255, 255, 255, 0.45); }
+    .btn-secondary { background: var(--surface); color: var(--primary-dark); border: 1px solid var(--border); }
+    .btn-secondary:hover { background: var(--tint); }
+
+    /* Interactive Hero Flashcard */
+    .flashcard {
+      background: var(--surface); border: 2px solid #bae6fd; border-radius: 20px;
+      padding: 28px; box-shadow: 0 20px 44px rgba(2, 132, 199, 0.28);
+      cursor: pointer; transition: transform 0.25s ease; min-height: 255px;
+      display: flex; flex-direction: column; justify-content: space-between; color: var(--ink);
+    }
+    .flashcard:hover { transform: translateY(-4px); }
+    .fc-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 800; color: var(--primary-dark); }
+    .fc-body { font-size: 17px; font-weight: 700; color: var(--ink); margin: 20px 0; line-height: 1.5; }
+    .fc-hint { font-size: 12px; color: var(--subtle); display: flex; justify-content: space-between; gap: 8px; }
+
+    /* Cards & Panels */
+    .panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 28px; box-shadow: var(--shadow-blue);
+    }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
+    /* Pipeline Simulator (Section 01) */
+    .step-list { display: flex; flex-direction: column; gap: 10px; }
+    .step-item {
+      display: flex; align-items: center; gap: 14px; padding: 13px 16px;
+      border-radius: 12px; border: 1px solid var(--border-soft); background: #f8fafc;
+      transition: all 0.3s; font-size: 14px;
+    }
+    .step-item.active { border-color: var(--primary); background: var(--tint); }
+    .step-item.done { border-color: #86efac; background: var(--green-bg); }
+    .step-badge {
+      width: 28px; height: 28px; border-radius: 8px; background: var(--tint); color: var(--primary-dark);
+      display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 12px; flex-shrink: 0;
+    }
+
+    /* Study Pack Keynotes Box */
+    .study-pack-box {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 14px; padding: 20px; margin-top: 14px;
+    }
+    .study-pack-header {
+      background: linear-gradient(135deg, #0ea5e9, #38bdf8); color: #fff;
+      padding: 14px 18px; border-radius: 10px; margin-bottom: 16px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;
+    }
+    .sp-tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .sp-tab {
+      padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: #fff;
+      font-size: 12px; font-weight: 700; color: var(--muted); cursor: pointer;
+    }
+    .sp-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .sp-list { list-style: none; display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; color: #334155; }
+    .sp-list li {
+      background: #fff; border: 1px solid var(--border-soft); padding: 10px 14px; border-radius: 9px;
+    }
+    .term-badge {
+      display: inline-block; background: var(--tint); color: var(--primary-dark);
+      font-weight: 800; font-size: 12px; padding: 2px 8px; border-radius: 6px; margin-bottom: 4px;
+    }
+
+    /* Interactive Quiz Demo (Section 02) */
+    .quiz-option {
+      display: block; padding: 12px 16px; border: 1px solid var(--border); border-radius: 10px;
+      margin-bottom: 10px; cursor: pointer; font-size: 14px; font-weight: 600; background: #f8fafc; transition: 0.2s;
+    }
+    .quiz-option:hover { border-color: var(--primary); background: var(--tint); }
+    .quiz-option.correct { background: var(--green-bg); border-color: var(--green); color: #166534; }
+    .quiz-option.wrong { background: var(--red-bg); border-color: var(--red); color: #991b1b; }
+
+    /* Leitner Simulator (Section 03) */
+    .box-card {
+      background: #f8fafc; border: 1px solid var(--border); border-radius: 14px; padding: 18px; text-align: center;
+    }
+    .box-card h4 { font-size: 15px; color: var(--primary-dark); font-weight: 800; margin-bottom: 4px; }
+    .box-card .interval { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+    .cards-dots { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; min-height: 44px; align-items: center; }
+    .card-pill {
+      width: 25px; height: 25px; border-radius: 7px; background: linear-gradient(135deg, #0284c7, #38bdf8); color: #fff;
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 2px 6px rgba(2, 132, 199, 0.25); transition: all 0.3s;
+    }
+    .sim-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 24px; }
+
+    /* Code Checker Playground (Section 04) */
+    .preset-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+    .preset-btn {
+      padding: 7px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--tint);
+      color: var(--primary-dark); font-size: 12px; font-weight: 700; cursor: pointer; transition: 0.15s;
+    }
+    .preset-btn:hover { background: var(--tint-hover); }
+    .checker-input {
+      width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 9px;
+      font-size: 13px; margin-bottom: 10px; font-family: inherit; background: #f8fafc;
+    }
+    .checker-input:focus { outline: 2px solid var(--primary-light); background: #fff; }
+    .verdict-box {
+      padding: 20px; border-radius: 12px; font-family: 'JetBrains Mono', monospace; font-size: 13px; border: 1px solid transparent;
+    }
+
+    /* Workflow Gallery (Section 05) */
+    .wf-card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      overflow: hidden; margin-bottom: 28px; box-shadow: var(--shadow-blue);
+    }
+    .wf-header {
+      padding: 18px 24px; background: linear-gradient(90deg, #f0f9ff 0%, #ffffff 100%);
+      border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    }
+    .wf-img { width: 100%; display: block; background: #0f172a; max-height: 460px; object-fit: contain; }
+    .preview-img { width: 100%; border-radius: 12px; border: 1px solid var(--border); margin-top: 12px; }
+
+    /* Sheet Schema Table */
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 12px 16px; border-bottom: 1px solid var(--border-soft); }
+    th { background: var(--tint); font-weight: 800; color: var(--primary-dark); font-size: 12px; text-transform: uppercase; }
+    code { font-family: 'JetBrains Mono', monospace; background: var(--tint); color: var(--primary-dark); padding: 2px 7px; border-radius: 5px; font-size: 12px; }
+
+    /* Footer */
+    footer {
+      padding: 44px 0; text-align: center; color: var(--muted); font-size: 14px;
+      background: #e0f2fe; border-top: 1px solid var(--border);
+    }
+    footer a { color: var(--primary-dark); font-weight: 800; text-decoration: none; }
+
+    @media (max-width: 820px) {
+      .hero-grid, .grid-2, .grid-4 { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Navbar -->
+  <nav>
+    <div class="nav-inner">
+      <a href="#" class="brand">📘 Mozakra <span>مذاكرة</span></a>
+      <div class="nav-links">
+        <a href="#teacher">Lecture → Pack</a>
+        <a href="#student">Daily Quiz</a>
+        <a href="#memory">Memory Machine</a>
+        <a href="#checker">Code Checker</a>
+        <a href="#workflows">Workflows</a>
+        <a href="#setup">Build It</a>
+      </div>
+      <div class="status-pill"><span class="dot"></span> n8n Production Ready</div>
+    </div>
+  </nav>
+
+  <!-- Hero (Baby Blue Gradient) -->
+  <header class="hero">
+    <div class="container hero-grid">
+      <div>
+        <div class="tag-row">OMNA · n8n Automation Track · No Chatbots, No Meta</div>
+        <h1>Mozakra <span class="ar">مذاكرة</span></h1>
+        <p>
+          Drop a <strong>lecture PDF</strong> into Google Drive. Get a structured Google Doc study pack, a validated question bank, and a <strong>daily 5-minute quiz for every student</strong> that brings back exactly what each one keeps forgetting.
+        </p>
+        <div class="btn-group">
+          <a href="#teacher" class="btn btn-hero-white">📄 Turn a lecture into a quiz</a>
+          <a href="#student" class="btn btn-hero-glass">🧠 Take today’s review</a>
+        </div>
+      </div>
+
+      <div>
+        <div class="flashcard" id="heroCard" onclick="flipHeroCard()">
+          <div class="fc-top">
+            <span id="fcBadge">BOX 1 · DUE TODAY</span>
+            <span>Tap to flip ↻</span>
+          </div>
+          <div class="fc-body" id="fcText">
+            What is the difference between Huffman Coding and Adaptive Huffman Coding in multimedia data compression?
+          </div>
+          <div class="fc-hint">
+            <span>Multimedia Data Compression</span>
+            <strong style="color: var(--primary-dark);">“wrong answers come back tomorrow 😉”</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 01 · Teacher Side + Real Study Pack Keynotes -->
+  <section id="teacher">
+    <div class="container">
+      <div class="eyebrow">01 · THE TEACHER SIDE</div>
+      <h2>Drop a lecture. Watch it become a study pack & quiz.</h2>
+      <p class="lead">
+        n8n watches your Google Drive folder, extracts PDF text, prompts Gemini for a structured summary, key terms, and 14 MCQs, validates every question in JavaScript, and generates a Google Doc study pack.
+      </p>
+
+      <div class="grid-2">
+        <div class="panel">
+          <h3 style="margin-bottom: 10px; color: var(--primary-dark);">📂 Live Pipeline Simulation</h3>
+          <p style="font-size: 14px; color: var(--muted); margin-bottom: 16px;">
+            Processed File: <strong>Multimedia Data Compression.pdf</strong>
+          </p>
+          <button class="btn btn-primary" style="width: 100%; justify-content: center; margin-bottom: 18px;" onclick="runTeacherSim()">
+            ▶ Simulate PDF Drop into Google Drive
+          </button>
+          <div class="step-list" id="teacherSteps">
+            <div class="step-item" id="ts1"><div class="step-badge">1</div><div><strong>Google Drive Trigger</strong> · Detected new PDF & downloaded binary</div></div>
+            <div class="step-item" id="ts2"><div class="step-badge">2</div><div><strong>Extract from File</strong> · Extracted lecture slides text</div></div>
+            <div class="step-item" id="ts3"><div class="step-badge">3</div><div><strong>Gemini API</strong> · Generated summary, 8 key terms & 14 MCQs</div></div>
+            <div class="step-item" id="ts4"><div class="step-badge">4</div><div><strong>Check Questions (Code)</strong> · Validated 4 unique options & answer keys</div></div>
+            <div class="step-item" id="ts5"><div class="step-badge">5</div><div><strong>Docs, Sheets & Gmail</strong> · Created Google Doc Study Pack & emailed teacher</div></div>
+          </div>
+
+          <img src="assets/Screenshot%202026-12-13%20133251.png" alt="Study Pack Ready Email" class="preview-img" style="margin-top: 18px;" />
+        </div>
+
+        <!-- Real Generated Study Pack Output -->
+        <div class="panel">
+          <h3 style="margin-bottom: 6px; color: var(--primary-dark);">📄 Real Generated Study Pack (Google Doc Output)</h3>
+          <p style="font-size: 13px; color: var(--muted);">Extracted directly from <em>Multimedia Data Compression - Study Pack</em> generated by our n8n agent:</p>
+
+          <div class="study-pack-box">
+            <div class="study-pack-header">
+              <div>
+                <strong style="font-size: 15px;">MULTIMEDIA DATA COMPRESSION</strong>
+                <div style="font-size: 11px; color: #e0f2fe;">AUTO-GENERATED BY GEMINI & GOOGLE DOCS NODE</div>
+              </div>
+              <span style="background:rgba(255,255,255,0.2); color:#fff; font-size:11px; font-weight:800; padding:5px 10px; border-radius:8px;">Google Docs</span>
+            </div>
+
+            <div class="sp-tabs">
+              <button class="sp-tab active" id="tabSummaryBtn" onclick="switchStudyTab('summary')">📌 Lecture Summary (8)</button>
+              <button class="sp-tab" id="tabTermsBtn" onclick="switchStudyTab('terms')">📚 Key Terms & Concepts (8)</button>
+            </div>
+
+            <!-- Summary Keynotes -->
+            <ul class="sp-list" id="spSummaryList">
+              <li><strong>Core Purpose:</strong> Data compression reduces the total number of bits required to represent multimedia information, saving storage and bandwidth.</li>
+              <li><strong>Lossless vs. Lossy:</strong> Compression schemes are classified as <em>lossless</em> if they induce no information loss, or <em>lossy</em> otherwise.</li>
+              <li><strong>Compression Ratio:</strong> Defined as the ratio of the number of bits before compression to the number of bits after compression.</li>
+              <li><strong>Entropy Bound:</strong> Information theory states that the lower bound for encoding a media source is its entropy, measured using self-information and probabilities.</li>
+              <li><strong>Run-Length Coding (RLC):</strong> Exploits the memory present in information sources rather than treating them as memoryless.</li>
+              <li><strong>Variable-Length Coding (VLC):</strong> Algorithms like <em>Shannon-Fano</em> use a top-down approach to assign code lengths based on symbol frequencies.</li>
+              <li><strong>Huffman Coding:</strong> Assigns fewer bits to more frequent symbols and more bits to less frequent symbols using a bottom-up tree construction.</li>
+              <li><strong>Adaptive Huffman Coding:</strong> Gathers and updates statistics dynamically as the data stream arrives, allowing encoding/decoding without prior frequency knowledge.</li>
+            </ul>
+
+            <!-- Key Terms -->
+            <ul class="sp-list" id="spTermsList" style="display:none;">
+              <li><span class="term-badge">▸ Lossless Compression</span><br>A compression scheme where the compression and decompression processes induce no information loss.</li>
+              <li><span class="term-badge">▸ Lossy Compression</span><br>A compression scheme where the compression and decompression processes induce information loss.</li>
+              <li><span class="term-badge">▸ Compression Ratio</span><br>The ratio of the number of bits before compression to the number of bits after compression.</li>
+              <li><span class="term-badge">▸ Entropy</span><br>A measure of the amount of information contained in a message source, representing the lower bound of bits needed to encode it.</li>
+              <li><span class="term-badge">▸ Run-Length Coding (RLC)</span><br>A compression technique that exploits memory present in an information source by recording repeating symbols and their counts.</li>
+              <li><span class="term-badge">▸ Shannon-Fano Algorithm</span><br>A top-down Variable-Length Coding approach that recursively divides symbols into two parts based on frequency counts.</li>
+              <li><span class="term-badge">▸ Huffman Coding</span><br>An entropy encoding algorithm used for lossless data compression that builds a tree from the bottom up based on symbol probabilities.</li>
+              <li><span class="term-badge">▸ Adaptive Huffman Coding</span><br>A variation of Huffman coding where statistics are gathered and updated dynamically as the data stream arrives.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 02 · Student Side -->
+  <section id="student">
+    <div class="container">
+      <div class="eyebrow">02 · THE STUDENT SIDE</div>
+      <h2>Today’s 5-minute review</h2>
+      <p class="lead">
+        Every morning at 7:00 AM, each active student receives a private one-time link. Questions are sorted by priority: <strong>wrong answers first</strong>, then lower Leitner boxes, then oldest due dates.
+      </p>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+            <span style="font-size:12px; font-weight:800; color:var(--primary-dark);">INTERACTIVE SAMPLE · MULTIMEDIA COMPRESSION</span>
+            <span id="demoBoxBadge" style="font-size:12px; font-weight:700; background:var(--tint); color:var(--primary-dark); padding:4px 10px; border-radius:99px;">Currently in Box 1</span>
+          </div>
+          <h3 style="font-size: 17px; margin-bottom: 16px;">
+            Which Variable-Length Coding algorithm uses a bottom-up tree construction based on symbol probabilities?
+          </h3>
+          <div id="quizOptions">
+            <div class="quiz-option" onclick="answerDemo(this, false)">A) Shannon-Fano Algorithm</div>
+            <div class="quiz-option" onclick="answerDemo(this, true)">B) Huffman Coding</div>
+            <div class="quiz-option" onclick="answerDemo(this, false)">C) Run-Length Coding (RLC)</div>
+            <div class="quiz-option" onclick="answerDemo(this, false)">D) Lossy Quantization</div>
+          </div>
+          <div id="demoFeedback" style="display:none; margin-top:16px; padding:14px; border-radius:10px; font-size:13px;"></div>
+        </div>
+
+        <div class="panel">
+          <h3 style="margin-bottom: 8px; color: var(--primary-dark);">⚡ Instant Grading & One-Time Link Guard</h3>
+          <p style="font-size: 13px; color: var(--muted);">Graded immediately upon submission; reopening the URL blocks retakes.</p>
+          <div class="grid-2" style="gap: 12px;">
+            <img src="assets/Screenshot%202026-12-13%20142138.png" alt="Instant Quiz Grading" class="preview-img" />
+            <img src="assets/Screenshot%202026-12-13%20142149.png" alt="One-Time Link Protection" class="preview-img" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 03 · The Memory Machine -->
+  <section id="memory">
+    <div class="container">
+      <div class="eyebrow">03 · WHY IT WORKS</div>
+      <h2>The memory machine (Leitner Boxes)</h2>
+      <p class="lead">
+        A right answer moves a card up one box so it comes back later (1 → 3 → 7 → 14 days). A wrong answer sends it straight back to <strong>Box 1</strong> so it comes back tomorrow. Simulate 30 days below.
+      </p>
+
+      <div class="panel">
+        <div class="sim-controls">
+          <button class="btn btn-primary" id="playSimBtn" onclick="toggleLeitnerSim()">▶ Play 30 Days</button>
+          <button class="btn btn-secondary" onclick="stepLeitnerDay()">+1 Day</button>
+          <button class="btn btn-secondary" onclick="resetLeitnerSim()">Reset</button>
+          <div style="margin-left: auto; display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700;">
+            <label for="accuracyRange">Student Accuracy: <span id="accLabel" style="color:var(--primary-dark);">75%</span></label>
+            <input type="range" id="accuracyRange" min="30" max="95" value="75" oninput="document.getElementById('accLabel').textContent=this.value+'%'" style="accent-color: var(--primary);" />
+          </div>
+        </div>
+
+        <div style="display:flex; gap:24px; margin-bottom:20px; font-size:14px; font-weight:700; color:var(--muted); flex-wrap:wrap;">
+          <div>Day: <span id="simDay" style="color:var(--ink);">0</span> / 30</div>
+          <div>Mastered (Box 3–4): <span id="simMastered" style="color:var(--green);">0</span> / 14 cards</div>
+          <div>Total Reviews: <span id="simReviews" style="color:var(--primary-dark);">0</span></div>
+        </div>
+
+        <div class="grid-4">
+          <div class="box-card"><h4>Box 1</h4><div class="interval">Review every 1 day</div><div class="cards-dots" id="box1"></div></div>
+          <div class="box-card"><h4>Box 2</h4><div class="interval">Review every 3 days</div><div class="cards-dots" id="box2"></div></div>
+          <div class="box-card"><h4>Box 3</h4><div class="interval">Review every 7 days</div><div class="cards-dots" id="box3"></div></div>
+          <div class="box-card"><h4>Box 4</h4><div class="interval">Review every 14 days</div><div class="cards-dots" id="box4"></div></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 04 · Code Checker Playground -->
+  <section id="checker">
+    <div class="container">
+      <div class="eyebrow">04 · AI WRITES, CODE CHECKS</div>
+      <h2>Try to break the question checker</h2>
+      <p class="lead">
+        Before any Gemini-generated question touches Google Sheets, the <code>Check Questions</code> Code node enforces strict quality rules. Test the exact validation logic right here.
+      </p>
+
+      <div class="panel">
+        <div class="preset-btns">
+          <button class="preset-btn" onclick="loadPreset('good')">✅ Good Question</button>
+          <button class="preset-btn" onclick="loadPreset('repeat')">⚠️ Repeated Option</button>
+          <button class="preset-btn" onclick="loadPreset('all')">⚠️ "All of the above"</button>
+          <button class="preset-btn" onclick="loadPreset('invalidAns')">⚠️ Answer "E"</button>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <input class="checker-input" id="chkQ" placeholder="Question text" />
+            <div class="grid-2" style="gap:8px;">
+              <input class="checker-input" id="chkA" placeholder="Option A" />
+              <input class="checker-input" id="chkB" placeholder="Option B" />
+              <input class="checker-input" id="chkC" placeholder="Option C" />
+              <input class="checker-input" id="chkD" placeholder="Option D" />
+            </div>
+            <input class="checker-input" id="chkAns" placeholder="Answer (A, B, C, or D)" style="max-width: 180px;" />
+            <button class="btn btn-primary" onclick="runChecker()">Run Validation Code</button>
+          </div>
+          <div id="checkerVerdict" class="verdict-box" style="background: var(--green-bg); color: #166534;"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 05 · Under the Hood -->
+  <section id="workflows">
+    <div class="container">
+      <div class="eyebrow">05 · UNDER THE HOOD</div>
+      <h2>Three production n8n workflows & 7-tab database</h2>
+      <p class="lead">
+        Real node architectures exported from n8n—covering lecture ingestion, Friday 16:00 teacher digests, 7:00 AM daily quiz delivery, dynamic HTML web quizzes, and automated error classification.
+      </p>
+
+      <div class="wf-card">
+        <div class="wf-header">
+          <div><strong>1. Teacher Side & Weekly Report</strong> · Drive Trigger → Gemini → Docs/Sheets + Friday 16:00 Digest</div>
+          <span class="status-pill">Active</span>
+        </div>
+        <img src="assets/Screenshot%202026-12-13%20132900.png" alt="Teacher Side & Weekly Report Workflow" class="wf-img" />
+      </div>
+
+      <div class="wf-card">
+        <div class="wf-header">
+          <div><strong>2. Student Side (24 Nodes)</strong> · 7:00 AM Scheduler + Dynamic Quiz & Instant Grading Webhooks</div>
+          <span class="status-pill">Published</span>
+        </div>
+        <img src="assets/Screenshot%202026-12-13%20143313.png" alt="Student Side Workflow" class="wf-img" />
+      </div>
+
+      <div class="wf-card">
+        <div class="wf-header">
+          <div><strong>3. Global Error Handler</strong> · Error Classification + Sheet Logging + Red HTML Admin Alerts</div>
+          <span class="status-pill">Published</span>
+        </div>
+        <img src="assets/Screenshot%202026-12-13%20143253.png" alt="Error Handling Workflow" class="wf-img" />
+      </div>
+
+      <div class="panel" style="margin-top: 32px; overflow-x: auto;">
+        <h3 style="margin-bottom: 16px; color: var(--primary-dark);">🗄️ Google Sheets Schema & Live Data Previews</h3>
+        <div class="grid-2" style="margin-bottom: 24px;">
+          <div>
+            <p style="font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 6px;">Validated Question Bank (Questions Tab)</p>
+            <img src="assets/Screenshot%202026-12-13%20133032.png" alt="Questions Sheet Tab" class="preview-img" style="margin-top:0;" />
+          </div>
+          <div>
+            <p style="font-size: 13px; font-weight: 700; color: var(--muted); margin-bottom: 6px;">Student × Question Matrix (Cards Tab)</p>
+            <img src="assets/Screenshot%202026-12-13%20133109.png" alt="Cards Sheet Tab" class="preview-img" style="margin-top:0;" />
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr><th>Tab Name</th><th>Key Columns</th><th>Role in Automation</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>Students</code></td><td><code>student_id, name, email, active</code></td><td>Filters active students for card generation and 7:00 AM quizzes</td></tr>
+            <tr><td><code>Lectures</code></td><td><code>lecture_id, title, file_id, doc_url, questions, dropped</code></td><td>Tracks processed PDFs and links to generated Study Packs</td></tr>
+            <tr><td><code>Questions</code></td><td><code>question_id, lecture_id, topic, question, option_a..d, answer, explanation</code></td><td>Validated MCQ bank used for quizzes and topic analytics</td></tr>
+            <tr><td><code>Cards</code></td><td><code>card_id, student_id, question_id, box, due_date, last_result, times_seen, times_wrong</code></td><td>Leitner box state per student-question pair</td></tr>
+            <tr><td><code>Quizzes</code></td><td><code>quiz_id, student_id, date, question_ids, token, status, score, total</code></td><td>Enforces single-use tokens and stores daily scores</td></tr>
+            <tr><td><code>Settings</code></td><td><code>teacher_email, quiz_link, course, lectures_folder_id</code></td><td>Centralized config read dynamically at runtime</td></tr>
+            <tr><td><code>Errors</code></td><td><code>timestamp, workflow_name, node_name, error_message, execution_url</code></td><td>Audit trail populated automatically on any workflow failure</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- 06 · Build It Yourself -->
+  <section id="setup" style="border-bottom: none;">
+    <div class="container">
+      <div class="eyebrow">06 · BUILD IT YOURSELF</div>
+      <h2>Free tools, four steps</h2>
+      <p class="lead">Everything runs on free tiers: self-hosted n8n + ngrok, Google Gemini API, and Google Workspace.</p>
+
+      <div class="grid-4" style="margin-bottom: 32px;">
+        <div class="panel"><div class="eyebrow">STEP 1</div><h4>Make the Sheet</h4><p style="font-size:13px;color:var(--muted);margin-top:6px;">Create the 7 tabs: Students, Lectures, Questions, Cards, Quizzes, Settings, Errors.</p></div>
+        <div class="panel"><div class="eyebrow">STEP 2</div><h4>Import Workflow 1</h4><p style="font-size:13px;color:var(--muted);margin-top:6px;">Connect Drive, Docs, Sheets, Gmail & Gemini, and point it at your Lectures folder.</p></div>
+        <div class="panel"><div class="eyebrow">STEP 3</div><h4>Import Workflow 2</h4><p style="font-size:13px;color:var(--muted);margin-top:6px;">Publish the webhooks, paste the Open Quiz URL into Settings, and add students.</p></div>
+        <div class="panel"><div class="eyebrow">STEP 4</div><h4>Attach Error Handler</h4><p style="font-size:13px;color:var(--muted);margin-top:6px;">Link the Error Handler workflow in both workflows' settings for red email alerts.</p></div>
+      </div>
+
+      <div class="btn-group">
+        <a href="workflows-public/Teacher%20Side%20%26%20Weekly%20Report.json" download class="btn btn-primary">⬇ Workflow 1 · Teacher Side</a>
+        <a href="workflows-public/Student%20Side.json" download class="btn btn-primary">⬇ Workflow 2 · Student Side</a>
+        <a href="workflows-public/Error%20Handling.json" download class="btn btn-secondary">⬇ Workflow 3 · Error Handler</a>
+        <a href="https://github.com/adhmabbas" target="_blank" class="btn btn-secondary">GitHub Repository ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="container">
+      Built with 💙 using n8n & Google Gemini by <a href="https://github.com/adhmabbas" target="_blank">Adham Ahmed Abbas</a> · Study smarter, not longer.
+    </div>
+  </footer>
+
+  <script>
+    // 1. Hero Flashcard Flip
+    let flipped = false;
+    function flipHeroCard() {
+      flipped = !flipped;
+      document.getElementById('fcBadge').textContent = flipped ? 'ANSWER · MOVES TO BOX 2 (3 DAYS)' : 'BOX 1 · DUE TODAY';
+      document.getElementById('fcText').textContent = flipped
+        ? '✅ Standard Huffman builds a static bottom-up tree from known probabilities, whereas Adaptive Huffman updates statistics dynamically as the data stream arrives.'
+        : 'What is the difference between Huffman Coding and Adaptive Huffman Coding in multimedia data compression?';
+    }
+
+    // 2. Study Pack Tab Switcher
+    function switchStudyTab(tab) {
+      const isSum = tab === 'summary';
+      document.getElementById('spSummaryList').style.display = isSum ? 'flex' : 'none';
+      document.getElementById('spTermsList').style.display = isSum ? 'none' : 'flex';
+      document.getElementById('tabSummaryBtn').className = isSum ? 'sp-tab active' : 'sp-tab';
+      document.getElementById('tabTermsBtn').className = isSum ? 'sp-tab' : 'sp-tab active';
+    }
+
+    // 3. Teacher Pipeline Simulator
+    function runTeacherSim() {
+      const ids = ['ts1', 'ts2', 'ts3', 'ts4', 'ts5'];
+      ids.forEach(id => document.getElementById(id).className = 'step-item');
+      ids.forEach((id, i) => {
+        setTimeout(() => {
+          if (i > 0) document.getElementById(ids[i - 1]).className = 'step-item done';
+          document.getElementById(id).className = 'step-item active';
+          if (i === ids.length - 1) {
+            setTimeout(() => document.getElementById(id).className = 'step-item done', 600);
+          }
+        }, i * 650);
+      });
+    }
+
+    // 4. Student Quiz Demo
+    function answerDemo(el, isCorrect) {
+      document.querySelectorAll('.quiz-option').forEach(opt => opt.className = 'quiz-option');
+      const fb = document.getElementById('demoFeedback');
+      const badge = document.getElementById('demoBoxBadge');
+      fb.style.display = 'block';
+      if (isCorrect) {
+        el.classList.add('correct');
+        badge.textContent = 'Moved to Box 2 (Next review: +3 days)';
+        fb.style.background = 'var(--green-bg)';
+        fb.style.color = '#166534';
+        fb.innerHTML = '<strong>✅ Correct!</strong> Huffman Coding builds a tree from the bottom up based on symbol probabilities (unlike Shannon-Fano which is top-down). Card promoted to <strong>Box 2</strong>.';
+      } else {
+        el.classList.add('wrong');
+        badge.textContent = 'Reset to Box 1 (Comes back tomorrow)';
+        fb.style.background = 'var(--red-bg)';
+        fb.style.color = '#991b1b';
+        fb.innerHTML = '<strong>❌ Wrong!</strong> Correct answer is <strong>B) Huffman Coding</strong>. Card stays in <strong>Box 1</strong> so you review it tomorrow.';
+      }
+    }
+
+    // 5. Leitner 30-Day Simulator
+    let simDay = 0, totalReviews = 0, simTimer = null;
+    let deck = Array.from({ length: 14 }, (_, i) => ({ id: i + 1, box: 1, due: 0 }));
+    const intervals = { 1: 1, 2: 3, 3: 7, 4: 14 };
+
+    function renderLeitner() {
+      for (let b = 1; b <= 4; b++) {
+        const el = document.getElementById('box' + b);
+        el.innerHTML = deck.filter(c => c.box === b).map(c => `<div class="card-pill">${c.id}</div>`).join('');
+      }
+      document.getElementById('simDay').textContent = simDay;
+      document.getElementById('simMastered').textContent = deck.filter(c => c.box >= 3).length;
+      document.getElementById('simReviews').textContent = totalReviews;
+    }
+
+    function stepLeitnerDay() {
+      if (simDay >= 30) { clearInterval(simTimer); simTimer = null; return; }
+      simDay++;
+      const acc = Number(document.getElementById('accuracyRange').value) / 100;
+      const due = deck.filter(c => c.due <= simDay).slice(0, 5);
+      due.forEach(c => {
+        totalReviews++;
+        const right = Math.random() < acc;
+        c.box = right ? Math.min(4, c.box + 1) : 1;
+        c.due = simDay + intervals[c.box];
+      });
+      renderLeitner();
+    }
+
+    function toggleLeitnerSim() {
+      if (simTimer) {
+        clearInterval(simTimer); simTimer = null;
+        document.getElementById('playSimBtn').textContent = '▶ Play 30 Days';
+      } else {
+        document.getElementById('playSimBtn').textContent = '⏸ Pause';
+        simTimer = setInterval(stepLeitnerDay, 280);
+      }
+    }
+
+    function resetLeitnerSim() {
+      clearInterval(simTimer); simTimer = null;
+      document.getElementById('playSimBtn').textContent = '▶ Play 30 Days';
+      simDay = 0; totalReviews = 0;
+      deck = Array.from({ length: 14 }, (_, i) => ({ id: i + 1, box: 1, due: 0 }));
+      renderLeitner();
+    }
+    renderLeitner();
+
+    // 6. Question Checker Playground
+    const presets = {
+      good: { q: 'What is the lower bound of bits needed to encode a message source?', a: 'Compression Ratio', b: 'Entropy', c: 'Run-Length', d: 'Bandwidth', ans: 'B' },
+      repeat: { q: 'Which scheme induces no information loss?', a: 'Lossless', b: 'Lossless', c: 'Lossy', d: 'Quantized', ans: 'A' },
+      all: { q: 'Which algorithm is used in Variable-Length Coding?', a: 'Huffman Coding', b: 'Shannon-Fano', c: 'Adaptive Huffman', d: 'All of the above', ans: 'D' },
+      invalidAns: { q: 'How does Run-Length Coding compress data?', a: 'Exploits source memory', b: 'Ignores frequency', c: 'Drops high frequencies', d: 'Top-down tree', ans: 'E' }
+    };
+
+    function loadPreset(key) {
+      const p = presets[key];
+      document.getElementById('chkQ').value = p.q;
+      document.getElementById('chkA').value = p.a;
+      document.getElementById('chkB').value = p.b;
+      document.getElementById('chkC').value = p.c;
+      document.getElementById('chkD').value = p.d;
+      document.getElementById('chkAns').value = p.ans;
+      runChecker();
+    }
+
+    function runChecker() {
+      const opts = ['chkA', 'chkB', 'chkC', 'chkD'].map(id => document.getElementById(id).value.trim());
+      const ans = document.getElementById('chkAns').value.trim().toUpperCase();
+      const box = document.getElementById('checkerVerdict');
+      const errors = [];
+
+      if (opts.some(o => !o)) errors.push('Missing one or more options.');
+      if (new Set(opts.map(o => o.toLowerCase())).size !== 4) errors.push('Duplicate options detected (must have 4 distinct choices).');
+      if (opts.some(o => o.toLowerCase().includes('all of the above') || o.toLowerCase().includes('none of the above'))) {
+        errors.push('Forbidden phrase ("All/None of the above") detected.');
+      }
+      if (!['A', 'B', 'C', 'D'].includes(ans)) errors.push(`Invalid answer key "${ans}" (must be strictly A, B, C, or D).`);
+
+      if (errors.length === 0) {
+        box.style.background = 'var(--green-bg)';
+        box.style.color = '#166534';
+        box.style.borderColor = '#bbf7d0';
+        box.innerHTML = '<strong>✅ ACCEPTED BY CHECKER</strong><br><br>• 4 unique options verified<br>• No forbidden catch-all phrases<br>• Valid answer key (' + ans + ')<br>→ Ready to save to Questions sheet.';
+      } else {
+        box.style.background = 'var(--red-bg)';
+        box.style.color = '#991b1b';
+        box.style.borderColor = '#fecaca';
+        box.innerHTML = '<strong>❌ REJECTED & DROPPED</strong><br><br>' + errors.map(e => '• ' + e).join('<br>');
+      }
+    }
+    loadPreset('good');
+  </script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+{
+  "name": "Error Handling",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        16
+      ],
+      "id": "4bef1791-777e-407c-a818-9cb2a6d097a5",
+      "name": "Error Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 153932767,
+          "mode": "list",
+          "cachedResultName": "Errors"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "timestamp": "={{ $json.timestamp }}",
+            "workflow_name": "={{ $json.workflow_name }}",
+            "error_message": "={{ $json.error_message }}",
+            "node_name": "={{ $json.node_name }}",
+            "execution_url": "={{ $json.execution_url }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "workflow_name",
+              "displayName": "workflow_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "timestamp",
+              "displayName": "timestamp",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "node_name",
+              "displayName": "node_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "execution_url",
+              "displayName": "execution_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        -96
+      ],
+      "id": "b14a3249-1d0c-4d9c-81e1-b2acc4db92fa",
+      "name": "Append Error"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first()?.json || {};\nconst workflowObj = item.workflow || {};\nconst executionObj = item.execution || {};\nconst triggerObj = item.trigger || {};\n\n// 1. استخراج بيانات الـ Workflow والـ Execution بأمان\nconst workflowName = workflowObj.name || 'Unknown Workflow';\nconst workflowId = workflowObj.id || 'N/A';\nconst executionId = executionObj.id || 'N/A';\nconst executionUrl = executionObj.url || 'No execution URL available (Test/Trigger failure)';\nconst timestamp = new Date().toISOString();\n\n// 2. استخراج اسم الـ Node (سواء فشل جوه Node أو في الـ Trigger نفسه)\nconst nodeName = executionObj.lastNodeExecuted \n  || executionObj.error?.node?.name \n  || triggerObj.error?.node?.name \n  || 'Trigger / System Level';\n\n// 3. استخراج رسالة الخطأ وتفاصيلها مهما كان هيكل الـ JSON\nconst rawError = executionObj.error || triggerObj.error || item.error || {};\nlet errorMessage = rawError.message \n  || rawError.description \n  || (typeof rawError === 'string' ? rawError : '') \n  || 'Unknown execution error occurred.';\n\n// تنظيف الرسالة لو طويلة جداً أو فيها JSON متداخل\nif (rawError.cause?.message && !errorMessage.includes(rawError.cause.message)) {\n  errorMessage += ` | Cause: ${rawError.cause.message}`;\n}\nerrorMessage = String(errorMessage).replace(/\\s+/g, ' ').trim();\n\n// 4. تصنيف نوع الخطأ (Error Classification) لتسهيل التشخيص\nconst msgLower = errorMessage.toLowerCase();\nlet errorCategory = '⚙️ General Execution Error';\nlet severityBadge = 'HIGH PRIORITY';\n\nif (msgLower.includes('too many requests') || msgLower.includes('429') || msgLower.includes('rate limit') || msgLower.includes('quota')) {\n  errorCategory = '⏳ API Rate Limit / Quota Exceeded';\n} else if (msgLower.includes('insufficient valid questions') || msgLower.includes('json') || msgLower.includes('syntaxerror') || msgLower.includes('invalid')) {\n  errorCategory = '🧪 Data Validation / AI Parsing Error';\n} else if (msgLower.includes('unauthorized') || msgLower.includes('401') || msgLower.includes('403') || msgLower.includes('credential') || msgLower.includes('oauth')) {\n  errorCategory = '🔐 Authentication / Permission Error';\n} else if (msgLower.includes('network') || msgLower.includes('timeout') || msgLower.includes('econnrefused') || msgLower.includes('500') || msgLower.includes('502') || msgLower.includes('503')) {\n  errorCategory = '🌐 Network / External Server Error';\n} else if (nodeName.includes('Trigger')) {\n  errorCategory = '⚡ Trigger Failure';\n}\n\n// حماية النص من كسر الـ HTML\nconst escapeHtml = (str) => String(str)\n  .replace(/&/g, '&amp;')\n  .replace(/</g, '&lt;')\n  .replace(/>/g, '&gt;')\n  .replace(/\"/g, '&quot;');\n\nconst safeMessage = escapeHtml(errorMessage);\nconst safeNode = escapeHtml(nodeName);\nconst safeWorkflow = escapeHtml(workflowName);\n\n// 5. بناء قالب الإيميل باللون الأحمر (Red Alert Theme)\nconst emailSubject = `🚨 [${workflowName}] Failed at \"${nodeName}\" — ${errorCategory.replace(/^[^\\w]+/, '')}`;\n\nconst emailHtml = `<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n</head>\n<body style=\"margin: 0; padding: 0; background-color: #fef2f2; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;\">\n  <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"background-color: #fef2f2; padding: 30px 15px;\">\n    <tr>\n      <td align=\"center\">\n        <!-- Main Alert Card -->\n        <table width=\"600\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 24px rgba(220, 38, 38, 0.15); border: 1px solid #fecaca;\">\n          \n          <!-- Red Gradient Header -->\n          <tr>\n            <td style=\"background: linear-gradient(135deg, #991b1b 0%, #dc2626 55%, #ef4444 100%); padding: 26px 32px; text-align: left;\">\n              <h1 style=\"margin: 0; color: #ffffff; font-size: 22px; font-weight: 800; letter-spacing: 0.4px;\">\n                🚨 Mozakra System Alert\n              </h1>\n              <p style=\"margin: 6px 0 0 0; color: #fee2e2; font-size: 11px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase;\">\n                WORKFLOW EXECUTION FAILURE • ACTION REQUIRED ⚠️\n              </p>\n            </td>\n          </tr>\n\n          <!-- Body Content -->\n          <tr>\n            <td style=\"padding: 30px 32px;\">\n              <!-- Category Pill Badge -->\n              <div style=\"display: inline-block; background-color: #fee2e2; color: #b91c1c; font-size: 12px; font-weight: 800; padding: 6px 14px; border-radius: 20px; border: 1px solid #fca5a5; margin-bottom: 18px;\">\n                ${errorCategory}\n              </div>\n\n              <h2 style=\"margin: 0 0 8px 0; color: #1e293b; font-size: 20px; font-weight: 800;\">\n                Execution interrupted in <span style=\"color: #dc2626;\">${safeWorkflow}</span>\n              </h2>\n              <p style=\"margin: 0 0 22px 0; color: #64748b; font-size: 14px; line-height: 1.5;\">\n                An automated process encountered an error and stopped. Below are the diagnostic details logged to your <strong>Errors</strong> sheet:\n              </p>\n\n              <!-- Details Table -->\n              <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"background-color: #fff5f5; border: 1px solid #fecaca; border-radius: 12px; margin-bottom: 22px;\">\n                <tr>\n                  <td style=\"padding: 12px 16px; border-bottom: 1px solid #fecaca; width: 35%; font-size: 12px; font-weight: 700; color: #991b1b; text-transform: uppercase;\">\n                    📍 Failed Node\n                  </td>\n                  <td style=\"padding: 12px 16px; border-bottom: 1px solid #fecaca; font-size: 14px; font-weight: 700; color: #0f172a;\">\n                    ${safeNode}\n                  </td>\n                </tr>\n                <tr>\n                  <td style=\"padding: 12px 16px; border-bottom: 1px solid #fecaca; font-size: 12px; font-weight: 700; color: #991b1b; text-transform: uppercase;\">\n                    🆔 Execution ID\n                  </td>\n                  <td style=\"padding: 12px 16px; border-bottom: 1px solid #fecaca; font-size: 13px; color: #334155; font-family: monospace;\">\n                    #${executionId}\n                  </td>\n                </tr>\n                <tr>\n                  <td style=\"padding: 12px 16px; font-size: 12px; font-weight: 700; color: #991b1b; text-transform: uppercase;\">\n                    🕒 Timestamp\n                  </td>\n                  <td style=\"padding: 12px 16px; font-size: 13px; color: #334155;\">\n                    ${timestamp}\n                  </td>\n                </tr>\n              </table>\n\n              <!-- Error Log Box -->\n              <div style=\"margin-bottom: 26px;\">\n                <div style=\"font-size: 12px; font-weight: 800; color: #991b1b; text-transform: uppercase; margin-bottom: 8px; letter-spacing: 0.5px;\">\n                  💥 Error Trace / Message:\n                </div>\n                <div style=\"background-color: #1e1b1b; color: #fca5a5; padding: 14px 16px; border-radius: 10px; font-family: 'Courier New', Courier, monospace; font-size: 13px; line-height: 1.5; border-left: 4px solid #ef4444; word-break: break-word;\">\n                  ${safeMessage}\n                </div>\n              </div>\n\n              <!-- CTA Button -->\n              <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n                <tr>\n                  <td align=\"center\">\n                    <a href=\"${executionUrl}\" target=\"_blank\" style=\"display: inline-block; background-color: #dc2626; color: #ffffff; font-size: 14px; font-weight: 700; text-decoration: none; padding: 14px 30px; border-radius: 10px; box-shadow: 0 4px 12px rgba(220, 38, 38, 0.35);\">\n                      🔍 Inspect Failed Execution in n8n\n                    </a>\n                  </td>\n                </tr>\n              </table>\n            </td>\n          </tr>\n\n          <!-- Footer -->\n          <tr>\n            <td style=\"background-color: #fef2f2; padding: 16px 32px; text-align: center; border-top: 1px solid #fecaca;\">\n              <p style=\"margin: 0; color: #7f1d1d; font-size: 12px;\">\n                🛡️ Monitored automatically by <strong>Mozakra Error Handler</strong>\n              </p>\n            </td>\n          </tr>\n\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>`;\n\nreturn [{\n  json: {\n    // الأعمدة المطابقة لشيت Errors\n    timestamp: timestamp,\n    workflow_name: workflowName,\n    node_name: nodeName,\n    error_message: `[${errorCategory.replace(/^[^\\w]+/, '')}] ${errorMessage}`,\n    execution_url: executionUrl,\n    \n    // حقول إضافية للإيميل\n    error_category: errorCategory,\n    email_subject: emailSubject,\n    email_html: emailHtml\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        16
+      ],
+      "id": "0df2d81a-2800-43b5-918c-c596f31cfb5b",
+      "name": "Validate Error"
+    },
+    {
+      "parameters": {
+        "sendTo": "YOUR_SENDTO",
+        "subject": "={{ $json.email_subject }}",
+        "message": "={{ $json.email_html }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        208,
+        112
+      ],
+      "id": "0d0da622-ae03-4d27-95ed-f41a71e331dc",
+      "name": "Send Error To Lecturer",
+      "webhookId": "debc0d9d-c3c8-42ca-87d5-c06699e58cc1"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Validate Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Error": {
+      "main": [
+        [
+          {
+            "node": "Send Error To Lecturer",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Append Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "nodeGroups": []
+}

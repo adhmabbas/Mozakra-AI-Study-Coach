@@ -1,0 +1,1014 @@
+{
+  "name": "Teacher Side & Weekly Report",
+  "nodes": [
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "value": "={{ $json.id }}",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleDrive",
+      "typeVersion": 3,
+      "position": [
+        784,
+        -416
+      ],
+      "id": "34c661f5-d553-46fe-a395-8b9ff7ce15c4",
+      "name": "Download file"
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "triggerOn": "specificFolder",
+        "folderToWatch": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "list",
+          "cachedResultName": "Moazkra (upload lectures)"
+        },
+        "event": "fileCreated",
+        "options": {
+          "fileType": "all"
+        }
+      },
+      "type": "n8n-nodes-base.googleDriveTrigger",
+      "typeVersion": 1,
+      "position": [
+        576,
+        -416
+      ],
+      "id": "551eab3a-8486-42b8-8ee8-51096aa462da",
+      "name": "When File Uploaded"
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        992,
+        -416
+      ],
+      "id": "887b551e-7c1c-45ef-81ac-5502e0d07714",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googlePalmApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": " application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  contents: [{\n    parts: [{\n      text: \"You are an expert university tutor. Analyze the following lecture text and return a valid JSON object ONLY (no markdown, no backticks) with this exact structure:\\n{\\n  \\\"lecture_title\\\": \\\"Short descriptive title\\\",\\n  \\\"summary\\\": \\\"Comprehensive summary in bullet points\\\",\\n  \\\"terms\\\": [{\\\"term\\\": \\\"Term name\\\", \\\"definition\\\": \\\"Clear definition\\\"}],\\n  \\\"questions\\\": [\\n    {\\n      \\\"topic\\\": \\\"Sub-topic name\\\",\\n      \\\"question\\\": \\\"Question text\\\",\\n      \\\"option_a\\\": \\\"Option A\\\",\\n      \\\"option_b\\\": \\\"Option B\\\",\\n      \\\"option_c\\\": \\\"Option C\\\",\\n      \\\"option_d\\\": \\\"Option D\\\",\\n      \\\"answer\\\": \\\"A\\\",\\n      \\\"explanation\\\": \\\"Why this answer is correct\\\"\\n    }\\n  ]\\n}\\nRules:\\n- Generate exactly 14 multiple-choice questions.\\n- Each question must have 4 distinct options.\\n- 'answer' must be strictly one letter: A, B, C, or D.\\n- Never use 'All of the above' or 'None of the above'.\\n\\nLecture Text:\\n\" + $json.text\n    }]\n  }],\n  generationConfig: {\n    responseMimeType: \"application/json\",\n    temperature: 0.3\n  }\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1200,
+        -416
+      ],
+      "id": "be1a3f62-4dae-435f-8ee8-cc67b6842970",
+      "name": "Gemini ",
+      "retryOnFail": true,
+      "waitBetweenTries": 1000
+    },
+    {
+      "parameters": {
+        "jsCode": "const rawText = $input.first().json.candidates[0].content.parts[0].text;\nconst data = JSON.parse(rawText);\n\nconst validQuestions = [];\nconst seenQuestions = new Set();\nconst validAnswers = ['A', 'B', 'C', 'D'];\n\nfor (const q of (data.questions || [])) {\n  if (!q.question || !q.option_a || !q.option_b || !q.option_c || !q.option_d || !q.answer) continue;\n\n  const ans = q.answer.trim().toUpperCase();\n  if (!validAnswers.includes(ans)) continue;\n\n  const opts = [\n    q.option_a.trim(),\n    q.option_b.trim(),\n    q.option_c.trim(),\n    q.option_d.trim()\n  ];\n\n  // 1. التأكد إن الـ 4 اختيارات مختلفين عن بعض\n  const uniqueOpts = new Set(opts.map(o => o.toLowerCase()));\n  if (uniqueOpts.size !== 4) continue;\n\n  // 2. منع \"all of the above\" أو \"none of the above\"\n  const hasForbiddenPhrase = opts.some(o => \n    o.toLowerCase().includes('all of the above') || \n    o.toLowerCase().includes('none of the above')\n  );\n  if (hasForbiddenPhrase) continue;\n\n  // 3. منع تكرار السؤال نفسه\n  const qNormalized = q.question.trim().toLowerCase();\n  if (seenQuestions.has(qNormalized)) continue;\n  seenQuestions.add(qNormalized);\n\n  validQuestions.push({\n    topic: q.topic || 'General',\n    question: q.question.trim(),\n    option_a: opts[0],\n    option_b: opts[1],\n    option_c: opts[2],\n    option_d: opts[3],\n    answer: ans,\n    explanation: q.explanation || ''\n  });\n}\n\n// شرط الـ Brief: لازم 8 أسئلة أو أكتر\nif (validQuestions.length < 8) {\n  throw new Error(`Insufficient valid questions generated: only ${validQuestions.length} passed validation (minimum 8 required).`);\n}\n\n// تنسيق النص بشكل احترافي ومنظم لـ Google Docs\nconst title = (data.lecture_title || 'Untitled Lecture').toUpperCase();\nconst summaryLines = Array.isArray(data.summary) \n  ? data.summary.map(s => `• ${s}`).join('\\n')\n  : data.summary.split('\\n').filter(l => l.trim()).map(l => l.trim().startsWith('•') || l.trim().startsWith('-') ? l.trim() : `• ${l.trim()}`).join('\\n');\n\nconst termsLines = (data.terms || [])\n  .map(t => `▸ ${t.term}\\n   ${t.definition}`)\n  .join('\\n\\n');\n\nconst formattedDoc = `${title}\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n📌 LECTURE SUMMARY\n\n${summaryLines}\n\n\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n📚 KEY TERMS & CONCEPTS\n\n${termsLines}\n`;\n\nreturn [{\n  json: {\n    lecture_title: data.lecture_title || 'Untitled Lecture',\n    summary: data.summary,\n    terms: data.terms,\n    formatted_doc: formattedDoc,\n    valid_questions: validQuestions,\n    accepted_count: validQuestions.length,\n    dropped_count: (data.questions?.length || 0) - validQuestions.length\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1408,
+        -416
+      ],
+      "id": "977df94e-5c4e-48dd-bf97-76c0c5783acc",
+      "name": "Check Questions"
+    },
+    {
+      "parameters": {
+        "folderId": "YOUR_FOLDERID",
+        "title": "={{ $json.lecture_title }} - Study Pack"
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        -416
+      ],
+      "id": "1d7d6171-68d4-420c-a7d6-b2c31676bc6b",
+      "name": "Study Pack"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentURL": "={{ $json.id }}",
+        "actionsUi": {
+          "actionFields": [
+            {
+              "action": "insert",
+              "text": "={{ $('Check Questions').item.json.formatted_doc }}"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleDocs",
+      "typeVersion": 2,
+      "position": [
+        1808,
+        -416
+      ],
+      "id": "574e8043-bcf6-4d17-a51e-9d7a32f0ea40",
+      "name": "Full Study Pack"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 553102198,
+          "mode": "list",
+          "cachedResultName": "Lectures"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lecture_id": "={{ 'LEC_' + $now.toMillis() }}",
+            "title": "={{ $('Check Questions').item.json.lecture_title }}",
+            "file_id": "={{ $('When File Uploaded').item.json.id }}",
+            "doc_url": "={{ 'YOUR_GOOGLE_URL' + $json.documentId }}",
+            "questions": "={{ $('Check Questions').item.json.accepted_count }}",
+            "dropped": "={{ $('Check Questions').item.json.dropped_count }}",
+            "created_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "lecture_id",
+              "displayName": "lecture_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "title",
+              "displayName": "title",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "file_id",
+              "displayName": "file_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "doc_url",
+              "displayName": "doc_url",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "questions",
+              "displayName": "questions",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "dropped",
+              "displayName": "dropped",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "created_at",
+              "displayName": "created_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2000,
+        -416
+      ],
+      "id": "97bba49e-a495-40db-aa29-d0ddae6799a3",
+      "name": "Append Question & Lecture"
+    },
+    {
+      "parameters": {
+        "jsCode": "const lectureId = $('Append Question & Lecture').item.json.lecture_id; // عدل اسم الـ Node لو غيرته\nconst questions = $('Check Questions').item.json.valid_questions;\nconst timestamp = Date.now();\n\nreturn questions.map((q, index) => ({\n  json: {\n    question_id: `Q_${timestamp}_${index + 1}`,\n    lecture_id: lectureId,\n    topic: q.topic,\n    question: q.question,\n    option_a: q.option_a,\n    option_b: q.option_b,\n    option_c: q.option_c,\n    option_d: q.option_d,\n    answer: q.answer,\n    explanation: q.explanation\n  }\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        624,
+        -192
+      ],
+      "id": "accb6426-e26e-441f-8ea2-bbbc3f29b61c",
+      "name": "Format Questions for Sheet"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 236627359,
+          "mode": "list",
+          "cachedResultName": "Questions"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "question_id": "={{ $json.question_id }}",
+            "lecture_id": "={{ $json.lecture_id }}",
+            "topic": "={{ $json.topic }}",
+            "question": "={{ $json.question }}",
+            "option_a": "={{ $json.option_a }}",
+            "option_b": "={{ $json.option_b }}",
+            "option_c": "={{ $json.option_c }}",
+            "option_d": "={{ $json.option_d }}",
+            "answer": "={{ $json.answer }}",
+            "explanation": "={{ $json.explanation }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "question_id",
+              "displayName": "question_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "lecture_id",
+              "displayName": "lecture_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "topic",
+              "displayName": "topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "option_a",
+              "displayName": "option_a",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "option_b",
+              "displayName": "option_b",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "option_c",
+              "displayName": "option_c",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "option_d",
+              "displayName": "option_d",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "answer",
+              "displayName": "answer",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "explanation",
+              "displayName": "explanation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        848,
+        -192
+      ],
+      "id": "4cbf0c49-c594-4e23-939a-1be666196ace",
+      "name": "Append Questions"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Students"
+        },
+        "filtersUI": {
+          "values": [
+            {
+              "lookupColumn": "active",
+              "lookupValue": "={{ true }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1072,
+        -192
+      ],
+      "id": "b8dece05-18f6-4216-b925-5c679591de04",
+      "name": "Get Students Data",
+      "executeOnce": true,
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const students = $input.all().map(i => i.json);\nconst questions = $('Format Questions for Sheet').all().map(i => i.json);\nconst now = new Date();\nconst today = now.toISOString().split('T')[0]; // YYYY-MM-DD\nconst cards = [];\n\nfor (const s of students) {\n  for (const q of questions) {\n    cards.push({\n      json: {\n        card_id: `CARD_${s.student_id}_${q.question_id}`,\n        student_id: s.student_id,\n        question_id: q.question_id,\n        box: 1,\n        due_date: today, // خليناها النهاردة عشان لما نجرب Student Side يلاقي أسئلة جاهزة فوراً\n        last_result: 'new',\n        times_seen: 0,\n        times_wrong: 0,\n        updated_at: now.toISOString()\n      }\n    });\n  }\n}\nreturn cards;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1296,
+        -192
+      ],
+      "id": "66b0f020-5da0-45d8-bd98-da9f7a36e997",
+      "name": "Generate Cards Matrix"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1981136960,
+          "mode": "list",
+          "cachedResultName": "Cards"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {
+            "card_id": "={{ $json.card_id }}",
+            "student_id": "={{ $json.student_id }}",
+            "question_id": "={{ $json.question_id }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "card_id",
+              "displayName": "card_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "student_id",
+              "displayName": "student_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "question_id",
+              "displayName": "question_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "box",
+              "displayName": "box",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "due_date",
+              "displayName": "due_date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "last_result",
+              "displayName": "last_result",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "times_seen",
+              "displayName": "times_seen",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "times_wrong",
+              "displayName": "times_wrong",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1520,
+        -192
+      ],
+      "id": "500c6f54-6113-4fa9-b961-87c63d9118f7",
+      "name": "Add Cards"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1501693888,
+          "mode": "list",
+          "cachedResultName": "Settings"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1744,
+        -192
+      ],
+      "id": "648e06a6-dd0f-4780-9d60-e56928b6488f",
+      "name": "Get Lecturer Data",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $json.teacher_email }}",
+        "subject": "=Study Pack Ready: {{ $('Check Questions').first().json.lecture_title }}",
+        "message": "=<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n</head>\n<body style=\"margin: 0; padding: 0; background-color: #f0f7ff; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;\">\n  <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"background-color: #f0f7ff; padding: 30px 15px;\">\n    <tr>\n      <td align=\"center\">\n        <!-- Main Card -->\n        <table width=\"600\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width: 600px; width: 100%; background-color: #ffffff; border-radius: 16px; overflow: hidden; box-shadow: 0 8px 24px rgba(56, 189, 248, 0.15);\">\n          \n          <!-- Baby Blue Gradient Header -->\n          <tr>\n            <td style=\"background: linear-gradient(135deg, #0ea5e9 0%, #38bdf8 50%, #7dd3fc 100%); padding: 28px 32px; text-align: left;\">\n              <h1 style=\"margin: 0; color: #ffffff; font-size: 24px; font-weight: 800; letter-spacing: 0.5px;\">\n                📘 Mozakra <span style=\"color: #fef08a; font-weight: 700;\">مذاكرة</span>\n              </h1>\n              <p style=\"margin: 6px 0 0 0; color: #e0f2fe; font-size: 11px; font-weight: 600; letter-spacing: 1.8px; text-transform: uppercase;\">\n                LEARN SMARTER. REMEMBER LONGER. ✨\n              </p>\n            </td>\n          </tr>\n\n          <!-- Hero Banner Image -->\n          <tr>\n            <td style=\"padding: 0; line-height: 0;\">\n              <img src=\"https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=600&h=210&q=80\" alt=\"Study Pack Banner\" width=\"600\" style=\"width: 100%; max-width: 600px; height: auto; display: block; object-fit: cover;\">\n            </td>\n          </tr>\n\n          <!-- Content Area -->\n          <tr>\n            <td style=\"padding: 32px;\">\n              <!-- Status Pill Badge -->\n              <div style=\"display: inline-block; background-color: #e0f2fe; color: #0284c7; font-size: 11px; font-weight: 700; padding: 6px 14px; border-radius: 20px; letter-spacing: 0.8px; text-transform: uppercase; margin-bottom: 16px;\">\n                ✅ SUCCESSFULLY PROCESSED\n              </div>\n\n              <!-- Headline -->\n              <h2 style=\"margin: 0 0 12px 0; color: #0f172a; font-size: 22px; font-weight: 800; line-height: 1.3;\">\n                Your study pack is ready to roll! 🚀\n              </h2>\n\n              <!-- Subtitle -->\n              <p style=\"margin: 0 0 24px 0; color: #475569; font-size: 15px; line-height: 1.6;\">\n                Hi Teacher 👋, your lecture <strong style=\"color: #0284c7;\">{{ $('Check Questions').first().json.lecture_title }}</strong> has been transformed by AI into a structured summary, key terms, and smart flashcards for your students.\n              </p>\n\n              <!-- Stats Box (Baby Blue Tint) -->\n              <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"background-color: #f8fafc; border: 1px solid #bae6fd; border-radius: 12px; margin-bottom: 28px;\">\n                <tr>\n                  <td width=\"50%\" style=\"padding: 16px; text-align: center; border-right: 1px solid #bae6fd;\">\n                    <div style=\"font-size: 24px; font-weight: 800; color: #0284c7;\">\n                      {{ $('Check Questions').first().json.accepted_count }} 🎯\n                    </div>\n                    <div style=\"font-size: 12px; color: #64748b; font-weight: 600; margin-top: 4px;\">\n                      ACCEPTED QUESTIONS\n                    </div>\n                  </td>\n                  <td width=\"50%\" style=\"padding: 16px; text-align: center;\">\n                    <div style=\"font-size: 24px; font-weight: 800; color: #38bdf8;\">\n                      {{ $('Check Questions').first().json.dropped_count }} 🧹\n                    </div>\n                    <div style=\"font-size: 12px; color: #64748b; font-weight: 600; margin-top: 4px;\">\n                      FILTERED OUT\n                    </div>\n                  </td>\n                </tr>\n              </table>\n\n              <!-- CTA Button -->\n              <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\">\n                <tr>\n                  <td align=\"center\">\n                    <a href=\"{{ $('Append Question & Lecture').first().json.doc_url }}\" target=\"_blank\" style=\"display: inline-block; background-color: #38bdf8; color: #ffffff; font-size: 15px; font-weight: 700; text-decoration: none; padding: 14px 32px; border-radius: 10px; box-shadow: 0 4px 12px rgba(56, 189, 248, 0.35);\">\n                      📄 Open Study Pack (Google Doc)\n                    </a>\n                  </td>\n                </tr>\n              </table>\n            </td>\n          </tr>\n\n          <!-- Footer -->\n          <tr>\n            <td style=\"background-color: #f0f9ff; padding: 18px 32px; text-align: center; border-top: 1px solid #e0f2fe;\">\n              <p style=\"margin: 0; color: #64748b; font-size: 12px;\">\n                Automated with 💙 by <strong>Mozakra AI Study Coach</strong> • Spaced Repetition Engine\n              </p>\n            </td>\n          </tr>\n\n        </table>\n      </td>\n    </tr>\n  </table>\n</body>\n</html>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1968,
+        -192
+      ],
+      "id": "3bcea9b5-8b79-4f3e-b06a-c61ca56a4201",
+      "name": "Study Pack Email",
+      "webhookId": "8f23590f-da81-4a9f-ad0c-a80c603c0109"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "weeks",
+              "triggerAtDay": [
+                5
+              ],
+              "triggerAtHour": 16
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        624,
+        96
+      ],
+      "id": "e290bb57-5ac4-4a50-a76e-1f18e2b8537c",
+      "name": "Every Friday 4pm"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 918313411,
+          "mode": "list",
+          "cachedResultName": "Quizzes"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        848,
+        96
+      ],
+      "id": "393deb37-dcf8-40fc-84fe-e4abfdac8db0",
+      "name": "Get Quizzes",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1981136960,
+          "mode": "list",
+          "cachedResultName": "Cards"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1056,
+        96
+      ],
+      "id": "332d84e0-663e-4964-9273-b085e6a8d227",
+      "name": "Get Cards",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 236627359,
+          "mode": "list",
+          "cachedResultName": "Questions"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1264,
+        96
+      ],
+      "id": "f80b6e17-f89a-4929-80fe-be74d9687009",
+      "name": "Get Questions",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const quizzes = $('Get Quizzes').all().map(i => i.json);\nconst cards = $('Get Cards').all().map(i => i.json);\nconst questions = $('Get Questions').all().map(i => i.json);\nconst settings = $('Get Settings').first().json;\n\n// 1. حساب درجات آخر 7 أيام\nconst sevenDaysAgo = new Date();\nsevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);\n\nconst recentCompleted = quizzes.filter(q => \n  String(q.status).toLowerCase() === 'completed' && \n  q.finished_at && new Date(q.finished_at) >= sevenDaysAgo\n);\n\nlet totalScore = 0;\nlet totalPossible = 0;\nfor (const q of recentCompleted) {\n  totalScore += Number(q.score || 0);\n  totalPossible += Number(q.total || 0);\n}\nconst avgPercentage = totalPossible > 0 ? Math.round((totalScore / totalPossible) * 100) : 0;\n\n// 2. ربط الأسئلة بالمواضيع وحساب نسب الخطأ\nconst qMap = {};\nfor (const q of questions) {\n  qMap[q.question_id] = q;\n}\n\nconst topicStats = {};\nconst questionStats = {};\n\nfor (const c of cards) {\n  const seen = Number(c.times_seen || 0);\n  const wrong = Number(c.times_wrong || 0);\n  if (seen === 0) continue;\n\n  const qObj = qMap[c.question_id];\n  if (!qObj) continue;\n\n  // تجميع حسب الموضوع\n  const topic = qObj.topic || 'General';\n  if (!topicStats[topic]) topicStats[topic] = { seen: 0, wrong: 0 };\n  topicStats[topic].seen += seen;\n  topicStats[topic].wrong += wrong;\n\n  // تجميع حسب السؤال\n  if (!questionStats[c.question_id]) {\n    questionStats[c.question_id] = { question: qObj.question, topic, seen: 0, wrong: 0 };\n  }\n  questionStats[c.question_id].seen += seen;\n  questionStats[c.question_id].wrong += wrong;\n}\n\n// أضعف 3 مواضيع (أعلى نسبة خطأ)\nconst weakestTopics = Object.entries(topicStats)\n  .map(([topic, s]) => ({\n    topic,\n    errorRate: Math.round((s.wrong / s.seen) * 100),\n    wrong: s.wrong,\n    seen: s.seen\n  }))\n  .filter(t => t.wrong > 0)\n  .sort((a, b) => b.errorRate - a.errorRate)\n  .slice(0, 3);\n\n// أصعب 3 أسئلة\nconst hardestQuestions = Object.values(questionStats)\n  .map(q => ({\n    ...q,\n    errorRate: Math.round((q.wrong / q.seen) * 100)\n  }))\n  .filter(q => q.wrong > 0)\n  .sort((a, b) => b.errorRate - a.errorRate)\n  .slice(0, 3);\n\n// بناء HTML للقوائم\nconst topicsHtml = weakestTopics.length > 0\n  ? weakestTopics.map(t => `<li style=\"margin-bottom:8px;\"><b>${t.topic}</b> — <span style=\"color:#ef4444;font-weight:700;\">${t.errorRate}% error rate</span> (${t.wrong}/${t.seen} wrong)</li>`).join('')\n  : '<li>🎉 No weak topics recorded this week!</li>';\n\nconst questionsHtml = hardestQuestions.length > 0\n  ? hardestQuestions.map(q => `<li style=\"margin-bottom:10px;\"><b>[${q.topic}]</b> ${q.question}<br><span style=\"color:#ef4444;font-size:12px;font-weight:700;\">Missed ${q.errorRate}% of the time (${q.wrong}/${q.seen})</span></li>`).join('')\n  : '<li>🎉 Students aced all questions this week!</li>';\n\nreturn [{\n  json: {\n    teacher_email: settings.teacher_email,\n    course: settings.course || 'Course',\n    quizzes_taken: recentCompleted.length,\n    avg_score: avgPercentage,\n    topics_html: topicsHtml,\n    questions_html: questionsHtml\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        96
+      ],
+      "id": "ee20b644-9874-477d-9c07-4f9aeca00f5b",
+      "name": "Analyze Weekly Performance"
+    },
+    {
+      "parameters": {
+        "sendTo": "=  {{ $json.teacher_email }}",
+        "subject": "=📊 Weekly Mozakra Report: {{ $json.course }}",
+        "message": "=<!DOCTYPE html> <html> <body style=\"margin:0;padding:0;background-color:#f0f7ff;font-family:'Segoe UI',Tahoma,sans-serif;\">   <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"background-color:#f0f7ff;padding:30px 15px;\">     <tr>       <td align=\"center\">         <table width=\"600\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"max-width:600px;width:100%;background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 24px rgba(56,189,248,0.15);\">           <tr>             <td style=\"background:linear-gradient(135deg,#0ea5e9 0%,#38bdf8 50%,#7dd3fc 100%);padding:28px 32px;\">               <h1 style=\"margin:0;color:#ffffff;font-size:22px;font-weight:800;\">📊 Mozakra Weekly Digest</h1>               <p style=\"margin:6px 0 0 0;color:#e0f2fe;font-size:12px;font-weight:600;letter-spacing:1.2px;text-transform:uppercase;\">{{ $json.course }} • FRIDAY PERFORMANCE REPORT</p>             </td>           </tr>           <tr>             <td style=\"padding:32px;\">               <table width=\"100%\" border=\"0\" cellspacing=\"0\" cellpadding=\"0\" style=\"background-color:#f8fafc;border:1px solid #bae6fd;border-radius:12px;margin-bottom:24px;\">                 <tr>                   <td width=\"50%\" style=\"padding:16px;text-align:center;border-right:1px solid #bae6fd;\">                     <div style=\"font-size:26px;font-weight:800;color:#0284c7;\">{{ $json.avg_score }}% 🎯</div>                     <div style=\"font-size:11px;color:#64748b;font-weight:700;margin-top:4px;\">AVERAGE QUIZ SCORE</div>                   </td>                   <td width=\"50%\" style=\"padding:16px;text-align:center;\">                     <div style=\"font-size:26px;font-weight:800;color:#38bdf8;\">{{ $json.quizzes_taken }} 📝</div>                     <div style=\"font-size:11px;color:#64748b;font-weight:700;margin-top:4px;\">COMPLETED QUIZZES</div>                   </td>                 </tr>               </table>                <h3 style=\"color:#0f172a;font-size:16px;margin:0 0 12px 0;\">⚠️ Weakest Topics (Needs Review)</h3>               <ul style=\"color:#334155;font-size:14px;line-height:1.6;padding-left:20px;margin:0 0 24px 0;\">                 {{ $json.topics_html }}               </ul>                <h3 style=\"color:#0f172a;font-size:16px;margin:0 0 12px 0;\">🔥 Hardest Questions</h3>               <ul style=\"color:#334155;font-size:14px;line-height:1.6;padding-left:20px;margin:0;\">                 {{ $json.questions_html }}               </ul>             </td>           </tr>           <tr>             <td style=\"background-color:#f0f9ff;padding:16px 32px;text-align:center;border-top:1px solid #e0f2fe;\">               <p style=\"margin:0;color:#64748b;font-size:12px;\">Automated with 💙 by <strong>Mozakra AI Study Coach</strong></p>             </td>           </tr>         </table>       </td>     </tr>   </table> </body> </html>",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1936,
+        96
+      ],
+      "id": "6e0767e3-68c3-44ae-b03c-c6f0dc9d5d3b",
+      "name": "Send Weekly Report",
+      "webhookId": "2f9aabd4-131c-40f3-a7b0-ef6b336cf68e"
+    },
+    {
+      "parameters": {
+        "content": "Weekly Report",
+        "height": 208,
+        "width": 1684,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        512,
+        64
+      ],
+      "id": "c789eb5b-ced6-40a9-b2fa-5ce415e9fdf7",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 1501693888,
+          "mode": "list",
+          "cachedResultName": "Settings"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1488,
+        96
+      ],
+      "id": "60a85b85-19a7-4525-af1e-0806a7c75781",
+      "name": "Get Settings",
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "When File Uploaded": {
+      "main": [
+        [
+          {
+            "node": "Download file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download file": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Gemini ",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini ": {
+      "main": [
+        [
+          {
+            "node": "Check Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check Questions": {
+      "main": [
+        [
+          {
+            "node": "Study Pack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Study Pack": {
+      "main": [
+        [
+          {
+            "node": "Full Study Pack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Full Study Pack": {
+      "main": [
+        [
+          {
+            "node": "Append Question & Lecture",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Question & Lecture": {
+      "main": [
+        [
+          {
+            "node": "Format Questions for Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Questions for Sheet": {
+      "main": [
+        [
+          {
+            "node": "Append Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Questions": {
+      "main": [
+        [
+          {
+            "node": "Get Students Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Students Data": {
+      "main": [
+        [
+          {
+            "node": "Generate Cards Matrix",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Cards Matrix": {
+      "main": [
+        [
+          {
+            "node": "Add Cards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add Cards": {
+      "main": [
+        [
+          {
+            "node": "Get Lecturer Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Lecturer Data": {
+      "main": [
+        [
+          {
+            "node": "Study Pack Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every Friday 4pm": {
+      "main": [
+        [
+          {
+            "node": "Get Quizzes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Quizzes": {
+      "main": [
+        [
+          {
+            "node": "Get Cards",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Cards": {
+      "main": [
+        [
+          {
+            "node": "Get Questions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Questions": {
+      "main": [
+        [
+          {
+            "node": "Get Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Analyze Weekly Performance": {
+      "main": [
+        [
+          {
+            "node": "Send Weekly Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Settings": {
+      "main": [
+        [
+          {
+            "node": "Analyze Weekly Performance",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "errorWorkflow": "Ep5tkspltMEHfUa6",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "nodeGroups": []
+}
